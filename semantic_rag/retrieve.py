@@ -1,4 +1,4 @@
-"""Offline orchestration. Keep all source identities server-side."""
+"""Retrieval orchestration. Keep all source identities server-side."""
 from dataclasses import asdict
 from pathlib import Path
 
@@ -16,7 +16,7 @@ class Engine:
     def run(self, request: Request, ask: bool) -> dict:
         results = []
         out = dict(status="ok", code="OK", message="", results=results, claims=[],
-                   generation_called=False, embedding_called=False, offline=True)
+                   generation_called=False, embedding_called=False, offline=getattr(self.generator, "offline", True))
 
         def refuse(reason: str) -> dict:
             return dict(out, status="insufficient", code=reason,
@@ -31,8 +31,9 @@ class Engine:
             hits = rank_chunks(chunks.values(), parse_keywords(request.query), top_k=10)
             lexical = {(hit.source.path, hit.source.chunk_id): hit.score for hit in hits}
         if request.mode != "keyword":
+            previous = self.index.provider.calls["query"]
             vector = dict(self.index.query(snap, request.query))
-            out["embedding_called"] = True
+            out["embedding_called"] = self.index.provider.calls["query"] > previous
         scores = (fuse(list(lexical), list(vector)) if request.mode == "hybrid"
                   else lexical or vector)
         if not scores:

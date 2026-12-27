@@ -32,10 +32,18 @@ def submit(question: str, mode: str, count: int, ask: bool) -> dict:
 
 st.set_page_config(page_title="Evidence desk", layout="wide")
 st.title("Enterprise Knowledge Assistant")
-st.caption("Offline demo · Synthetic documents · Simulated embeddings and answers · $0")
-st.info("离线模拟 · 仅限合成资料。试试 recovery checklist、最小权限、退款进度在哪里看？")
+session = os.getenv("RAG_SESSION")
+if session == "official":
+    st.warning("OpenAI · Approved synthetic queries only · Metered session")
+else:
+    st.caption("Offline demo · Synthetic documents · Simulated embeddings and answers · $0")
+    st.info("离线模拟 · 仅限合成资料。试试 recovery checklist、最小权限、退款进度在哪里看？")
 with st.form("search"):
-    question = st.text_input("Question / 问题", "recovery checklist", max_chars=500)
+    if session in ("official", "simulated"):
+        from semantic_rag.cases import QUESTIONS
+        question = st.selectbox("Approved question / 合成问题", QUESTIONS)
+    else:
+        question = st.text_input("Question / 问题", "recovery checklist", max_chars=500)
     left, middle, right = st.columns(3)
     mode = left.selectbox("Retrieval", ["hybrid", "keyword", "semantic"])
     count = middle.slider("Top K", 1, 3, 3)
@@ -49,7 +57,7 @@ if "last" in st.session_state:
     if "results" in result:
         st.caption(f"{selected} · {result['elapsed_ms']} ms · "
                    f"query embedding: {result['embedding_called']} · "
-                   f"simulated generation: {result['generation_called']}")
+                   f"backend: {'simulation' if result['offline'] else 'OpenAI'} · generation: {result['generation_called']}")
         if result["message"]:
             st.text(result["message"])
         for claim in result["claims"]:
